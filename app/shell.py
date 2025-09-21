@@ -57,6 +57,10 @@ class Shell:
     
     def _completer(self, text: str, state: int) -> Optional[str]:
         """Readline completer function."""
+        # Debug: print all calls
+        if 'xyz' in text or 'xyz' in readline.get_line_buffer():
+            print(f"DEBUG: Completer called with text='{text}', state={state}", file=sys.stderr)
+        
         if state == 0:
             # Get the current line and cursor position
             line = readline.get_line_buffer()
