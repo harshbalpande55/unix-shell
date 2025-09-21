@@ -93,6 +93,9 @@ class Shell:
         # Return the completion at the given state
         if state < len(self._current_completions):
             completion = self._current_completions[state]
+            # Add space after command completions
+            if self._is_command_completion(line, cursor_pos):
+                completion += " "
             return completion
         return None
     
