@@ -70,6 +70,22 @@ class RedirectionParser:
                     # Invalid: 2>> without filename
                     cleaned_args.append(arg)
                     i += 1
+            elif arg == '1>':
+                if i + 1 < len(args):
+                    redirections.append(RedirectionInfo('stdout', args[i + 1], '1>'))
+                    i += 2  # Skip the filename
+                else:
+                    # Invalid: 1> without filename
+                    cleaned_args.append(arg)
+                    i += 1
+            elif arg == '1>>':
+                if i + 1 < len(args):
+                    redirections.append(RedirectionInfo('stdout_append', args[i + 1], '1>>'))
+                    i += 2  # Skip the filename
+                else:
+                    # Invalid: 1>> without filename
+                    cleaned_args.append(arg)
+                    i += 1
             else:
                 # Regular argument
                 cleaned_args.append(arg)
