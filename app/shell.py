@@ -46,11 +46,8 @@ class Shell:
             'count': 0
         }
         
-        # Try to load history file
-        try:
-            readline.read_history_file('.shell_history')
-        except FileNotFoundError:
-            pass
+        # Clear any existing history to start fresh for each shell session
+        readline.clear_history()
     
     def _completer(self, text: str, state: int) -> Optional[str]:
         """Readline completer function."""
