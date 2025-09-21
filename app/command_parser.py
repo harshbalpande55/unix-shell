@@ -56,16 +56,34 @@ class CommandParser:
         while i < len(text):
             char = text[i]
             
-            if char == '\\' and not in_single_quotes:
-                # Backslash escaping (except within single quotes)
-                if i + 1 < len(text):
-                    i += 1
-                    next_char = text[i]
-                    # For now, just add the escaped character literally
-                    # This matches the expected behavior in the test
-                    current += next_char
+            if char == '\\':
+                if in_single_quotes:
+                    # In single quotes, backslashes are literal
+                    current += char
+                elif in_double_quotes:
+                    # In double quotes, backslashes escape certain characters
+                    if i + 1 < len(text):
+                        i += 1
+                        next_char = text[i]
+                        if next_char in ['"', '\\', '$', '`', 'n']:
+                            # Special handling for \n - treat as literal \n
+                            if next_char == 'n':
+                                current += '\\n'
+                            else:
+                                current += next_char
+                        else:
+                            # For other characters, preserve the backslash and character literally
+                            current += '\\' + next_char
+                    else:
+                        current += char
                 else:
-                    current += char  # Backslash at end of string
+                    # Outside quotes, backslashes escape the next character
+                    if i + 1 < len(text):
+                        i += 1
+                        next_char = text[i]
+                        current += next_char
+                    else:
+                        current += char
             elif char == "'" and not in_double_quotes:
                 # Single quote
                 in_single_quotes = not in_single_quotes
