@@ -99,6 +99,16 @@ class CommandExecutor:
             elif redir.type == 'stderr_append':
                 stderr_file = redir.filename
                 stderr_append = True
+            elif redir.type == 'stderr_to_stdout':
+                # stderr will be redirected to stdout
+                pass
+            elif redir.type == 'stdout_to_stderr':
+                # stdout will be redirected to stderr
+                pass
+        
+        # Handle special redirections for builtins
+        stderr_to_stdout = any(r.type == 'stderr_to_stdout' for r in redirections)
+        stdout_to_stderr = any(r.type == 'stdout_to_stderr' for r in redirections)
         
         # Capture output
         stdout_capture = io.StringIO()
@@ -108,16 +118,31 @@ class CommandExecutor:
         with contextlib.redirect_stdout(stdout_capture), contextlib.redirect_stderr(stderr_capture):
             exit_code = execute_func(args)
         
-        # Write to files
-        if stdout_file:
-            mode = 'a' if stdout_append else 'w'
-            with open(stdout_file, mode) as f:
-                f.write(stdout_capture.getvalue())
-        
-        if stderr_file:
-            mode = 'a' if stderr_append else 'w'
-            with open(stderr_file, mode) as f:
-                f.write(stderr_capture.getvalue())
+        # Handle special redirections
+        if stderr_to_stdout:
+            # Combine stderr into stdout
+            combined_output = stdout_capture.getvalue() + stderr_capture.getvalue()
+            if stdout_file:
+                mode = 'a' if stdout_append else 'w'
+                with open(stdout_file, mode) as f:
+                    f.write(combined_output)
+        elif stdout_to_stderr:
+            # Send stdout to stderr file
+            if stderr_file:
+                mode = 'a' if stderr_append else 'w'
+                with open(stderr_file, mode) as f:
+                    f.write(stdout_capture.getvalue())
+        else:
+            # Normal redirection
+            if stdout_file:
+                mode = 'a' if stdout_append else 'w'
+                with open(stdout_file, mode) as f:
+                    f.write(stdout_capture.getvalue())
+            
+            if stderr_file:
+                mode = 'a' if stderr_append else 'w'
+                with open(stderr_file, mode) as f:
+                    f.write(stderr_capture.getvalue())
         
         return exit_code
     
@@ -143,6 +168,12 @@ class CommandExecutor:
             elif redir.type == 'stderr_append':
                 stderr_file = redir.filename
                 stderr_append = True
+            elif redir.type == 'stderr_to_stdout':
+                # stderr will be redirected to stdout, handled in subprocess.run
+                pass
+            elif redir.type == 'stdout_to_stderr':
+                # stdout will be redirected to stderr, handled in subprocess.run
+                pass
         
         try:
             # Open files for redirection
@@ -157,12 +188,31 @@ class CommandExecutor:
                 mode = 'a' if stderr_append else 'w'
                 stderr_handle = open(stderr_file, mode)
             
+            # Handle special redirections
+            stderr_to_stdout = any(r.type == 'stderr_to_stdout' for r in redirections)
+            stdout_to_stderr = any(r.type == 'stdout_to_stderr' for r in redirections)
+            
             # Execute with redirections
-            result = subprocess.run(
-                [command] + args,
-                stdout=stdout_handle,
-                stderr=stderr_handle
-            )
+            if stderr_to_stdout:
+                # Redirect stderr to stdout
+                result = subprocess.run(
+                    [command] + args,
+                    stdout=stdout_handle,
+                    stderr=subprocess.STDOUT
+                )
+            elif stdout_to_stderr:
+                # Redirect stdout to stderr
+                result = subprocess.run(
+                    [command] + args,
+                    stdout=stderr_handle,
+                    stderr=stderr_handle
+                )
+            else:
+                result = subprocess.run(
+                    [command] + args,
+                    stdout=stdout_handle,
+                    stderr=stderr_handle
+                )
             
             # Close files
             if stdout_handle:

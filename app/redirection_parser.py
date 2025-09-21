@@ -86,6 +86,14 @@ class RedirectionParser:
                     # Invalid: 1>> without filename
                     cleaned_args.append(arg)
                     i += 1
+            elif arg == '2>&1':
+                # Redirect stderr to stdout
+                redirections.append(RedirectionInfo('stderr_to_stdout', '', '2>&1'))
+                i += 1
+            elif arg == '1>&2':
+                # Redirect stdout to stderr
+                redirections.append(RedirectionInfo('stdout_to_stderr', '', '1>&2'))
+                i += 1
             else:
                 # Regular argument
                 cleaned_args.append(arg)
