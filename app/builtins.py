@@ -189,15 +189,31 @@ class HistoryCommand(BuiltinCommand):
     
     def execute(self, args: List[str], stdin_input: str = None) -> int:
         """Execute history command - lists previously executed commands."""
-        if args:
+        if len(args) > 1:
             print("history: too many arguments")
             return 1
         
         # Get the current history length
         history_length = readline.get_current_history_length()
         
+        # Determine how many entries to show
+        if args:
+            try:
+                limit = int(args[0])
+                if limit < 0:
+                    print("history: invalid number")
+                    return 1
+                # Show only the last 'limit' entries
+                start_index = max(1, history_length - limit + 1)
+            except ValueError:
+                print("history: invalid number")
+                return 1
+        else:
+            # Show all history entries
+            start_index = 1
+        
         # Display history with line numbers
-        for i in range(1, history_length + 1):
+        for i in range(start_index, history_length + 1):
             # Get history item (1-indexed)
             history_item = readline.get_history_item(i)
             if history_item:
