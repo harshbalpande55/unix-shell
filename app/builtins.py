@@ -126,6 +126,27 @@ class TypeCommand(BuiltinCommand):
         return "type"
 
 
+class PwdCommand(BuiltinCommand):
+    """Pwd builtin command - prints current working directory."""
+    
+    def execute(self, args: List[str]) -> int:
+        """Execute pwd command - prints current working directory."""
+        if args:
+            print("pwd: too many arguments")
+            return 1
+        
+        try:
+            current_dir = os.getcwd()
+            print(current_dir)
+            return 0
+        except OSError as e:
+            print(f"pwd: {e}")
+            return 1
+    
+    def get_name(self) -> str:
+        return "pwd"
+
+
 class BuiltinRegistry:
     """Registry for builtin commands using Registry pattern."""
     
@@ -137,6 +158,7 @@ class BuiltinRegistry:
         """Register default builtin commands."""
         self.register(ExitCommand())
         self.register(EchoCommand())
+        self.register(PwdCommand())
         # Register type command after other commands are registered
         self.register(TypeCommand(self))
     
