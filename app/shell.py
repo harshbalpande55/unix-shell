@@ -107,8 +107,16 @@ class Shell:
         return not before_cursor or len(before_cursor.split()) <= 1
     
     def _is_partial_completion(self, completion: str) -> bool:
-        """Check if this is a partial completion (ends with underscore)."""
-        return completion.endswith('_')
+        """Check if this is a partial completion (ends with underscore or is a common prefix)."""
+        return completion.endswith('_') or self._is_common_prefix_completion(completion)
+    
+    def _is_common_prefix_completion(self, completion: str) -> bool:
+        """Check if this completion is a common prefix that can be extended further."""
+        # This is a heuristic: if the completion ends with a word that could be extended
+        # and we have multiple completions, it's likely a partial completion
+        return (len(self._current_completions) > 1 and 
+                any(comp.startswith(completion) and comp != completion 
+                    for comp in self._current_completions))
     
     def _show_completion_list(self, completions: List[str]) -> None:
         """Show list of completions separated by 2 spaces."""
