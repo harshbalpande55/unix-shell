@@ -115,12 +115,19 @@ class Shell:
                     # Handle Ctrl+D (EOF)
                     break
                 
+                # Add history -a commands to history BEFORE execution so they can append themselves
+                if command_line.strip() and command_line.strip().startswith('history -a '):
+                    current_length = readline.get_current_history_length()
+                    if current_length == 0 or readline.get_history_item(current_length) != command_line:
+                        readline.add_history(command_line)
+                
                 # Execute command (this will handle history expansion)
                 exit_code = self.executor.execute(command_line)
                 
                 # Add to history after execution (only if not empty and not already the last command)
                 # Don't add history -r commands to history as they load history from file
-                if command_line.strip() and not command_line.strip().startswith('history -r'):
+                # Don't add history -a commands as they were already added before execution
+                if command_line.strip() and not command_line.strip().startswith('history -r') and not command_line.strip().startswith('history -a '):
                     current_length = readline.get_current_history_length()
                     if current_length == 0 or readline.get_history_item(current_length) != command_line:
                         readline.add_history(command_line)

@@ -282,9 +282,14 @@ class HistoryCommand(BuiltinCommand):
             with open(filename, 'a') as f:
                 for i in range(1, history_length + 1):
                     history_item = readline.get_history_item(i)
-                    if history_item and history_item not in existing_commands:
-                        f.write(f"{history_item}\n")
-                        existing_commands.add(history_item)  # Track what we've written
+                    if history_item:
+                        # Special case: history -a commands should always be appended (allow duplicates)
+                        if history_item.startswith('history -a ') and history_item.endswith(filename):
+                            f.write(f"{history_item}\n")
+                        # Regular commands: only append if not already in file
+                        elif history_item not in existing_commands:
+                            f.write(f"{history_item}\n")
+                            existing_commands.add(history_item)  # Track what we've written
             
             return 0
         except (OSError, IOError) as e:
