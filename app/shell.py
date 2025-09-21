@@ -116,9 +116,11 @@ class Shell:
                     # Handle Ctrl+D (EOF)
                     break
                 
-                # Add to history
+                # Add to history (only if not empty and not already the last command)
                 if command_line.strip():
-                    readline.add_history(command_line)
+                    current_length = readline.get_current_history_length()
+                    if current_length == 0 or readline.get_history_item(current_length) != command_line:
+                        readline.add_history(command_line)
                 
                 # Execute command
                 exit_code = self.executor.execute(command_line)
