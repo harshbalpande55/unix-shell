@@ -5,6 +5,7 @@ Main shell implementation using proper object-oriented design.
 """
 
 import sys
+import os
 import readline
 from typing import Optional, List
 
@@ -43,14 +44,20 @@ class Shell:
         # Set up history
         readline.set_history_length(1000)
         
+        # Load history from HISTFILE environment variable if set
+        histfile = os.environ.get('HISTFILE')
+        if histfile:
+            try:
+                readline.read_history_file(histfile)
+            except (OSError, IOError):
+                # File doesn't exist or can't be read, that's fine
+                pass
+        
         # Initialize completion state
         self._completion_state = {
             'last_text': '',
             'count': 0
         }
-        
-        # Clear any existing history to start fresh for each shell session
-        readline.clear_history()
     
     def _completer(self, text: str, state: int) -> Optional[str]:
         """Readline completer function."""
