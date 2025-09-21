@@ -6,7 +6,7 @@ Main shell implementation using proper object-oriented design.
 
 import sys
 import readline
-from typing import Optional
+from typing import Optional, List
 
 from .command_executor import CommandExecutor
 from .autocompletion import Autocompletion
@@ -34,6 +34,14 @@ class Shell:
         # Set up history
         readline.set_history_length(1000)
         
+        # Initialize completion state
+        self._completion_state = {
+            'last_line': '',
+            'last_cursor': 0,
+            'tab_count': 0,
+            'last_completions': []
+        }
+        
         # Try to load history file
         try:
             readline.read_history_file('.shell_history')
@@ -47,13 +55,40 @@ class Shell:
             line = readline.get_line_buffer()
             cursor_pos = readline.get_begidx()
             
+            # Check if this is the same completion context as before
+            if (line == self._completion_state['last_line'] and 
+                cursor_pos == self._completion_state['last_cursor']):
+                # Same context, increment tab count
+                self._completion_state['tab_count'] += 1
+            else:
+                # New context, reset tab count
+                self._completion_state['tab_count'] = 1
+                self._completion_state['last_line'] = line
+                self._completion_state['last_cursor'] = cursor_pos
+            
             # Get completions
             completions, _ = self.autocompletion.complete(line, cursor_pos)
+            self._completion_state['last_completions'] = completions
             
             # Store completions for this completion session
             if not hasattr(self, '_current_completions'):
                 self._current_completions = []
             self._current_completions = completions
+            
+            # Handle multiple completions for command context
+            if (len(completions) > 1 and 
+                self._is_command_completion(line, cursor_pos) and
+                self._completion_state['tab_count'] == 1):
+                # First TAB press for multiple matches - ring bell
+                sys.stdout.write('\a')
+                sys.stdout.flush()
+                return None
+            elif (len(completions) > 1 and 
+                  self._is_command_completion(line, cursor_pos) and
+                  self._completion_state['tab_count'] == 2):
+                # Second TAB press for multiple matches - show list
+                self._show_completion_list(completions)
+                return None
         
         # Return the completion at the given state
         if state < len(self._current_completions):
@@ -65,6 +100,17 @@ class Shell:
         """Check if we're completing a command (first word)."""
         before_cursor = line[:cursor_pos].strip()
         return not before_cursor or len(before_cursor.split()) <= 1
+    
+    def _show_completion_list(self, completions: List[str]) -> None:
+        """Show list of completions separated by 2 spaces."""
+        # Print newline
+        print()
+        # Print completions separated by 2 spaces
+        print('  '.join(completions))
+        # Print newline and prompt
+        print()
+        sys.stdout.write(self.prompt)
+        sys.stdout.flush()
     
     def run(self):
         """Main shell loop - Read-Eval-Print Loop (REPL)."""
