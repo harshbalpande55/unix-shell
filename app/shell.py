@@ -76,6 +76,8 @@ class Shell:
             # Get completions
             completions, _ = self.autocompletion.complete(line, cursor_pos)
             self._completion_state['last_completions'] = completions
+            if 'xyz' in line:
+                print(f"DEBUG: Got completions: {completions}", file=sys.stderr)
             
             # Store original completions before they get modified
             if not hasattr(self, '_original_completions'):
@@ -116,6 +118,7 @@ class Shell:
                 self._can_do_partial_completion(self._current_completions)):
                 # Return the common prefix
                 common_prefix = self._find_common_prefix(self._current_completions)
+                print(f"DEBUG: Partial completion - common_prefix='{common_prefix}', is_partial={self._is_partial_completion(common_prefix)}", file=sys.stderr)
                 if self._is_partial_completion(common_prefix):
                     return common_prefix
                 else:
