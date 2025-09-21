@@ -65,12 +65,9 @@ class CommandParser:
                     if i + 1 < len(text):
                         i += 1
                         next_char = text[i]
-                        if next_char in ['"', '\\', '$', '`', 'n']:
-                            # Special handling for \n - interpret as newline
-                            if next_char == 'n':
-                                current += '\n'
-                            else:
-                                current += next_char
+                        if next_char in ['"', '\\', '$', '`']:
+                            # Escape these special characters
+                            current += next_char
                         else:
                             # For other characters, preserve the backslash and character literally
                             current += '\\' + next_char
