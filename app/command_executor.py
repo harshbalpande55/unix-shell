@@ -303,17 +303,46 @@ class CommandExecutor:
                         input_data = stdin.read()
                         stdin.close()
                     
-                    # Execute the builtin command
-                    exit_code = builtin_cmd.execute(args, input_data)
-                    
-                    # If this is not the last command, we need to pass output to next command
+                    # If this is not the last command, we need to capture output
                     if i < len(pipeline_commands) - 1:
-                        # For now, we'll create a simple pipe-like mechanism
-                        # In a more sophisticated implementation, we'd need to capture stdout
-                        # and pass it to the next command
-                        pass
-                    
-                    return exit_code
+                        # Execute builtin command and capture output
+                        import io
+                        import contextlib
+                        from io import StringIO
+                        
+                        # Capture stdout
+                        stdout_capture = StringIO()
+                        with contextlib.redirect_stdout(stdout_capture):
+                            exit_code = builtin_cmd.execute(args, input_data)
+                        
+                        # Get the captured output
+                        output = stdout_capture.getvalue()
+                        
+                        # Create a pipe to pass output to next command
+                        import os
+                        read_fd, write_fd = os.pipe()
+                        read_pipe = os.fdopen(read_fd, 'r')
+                        write_pipe = os.fdopen(write_fd, 'w')
+                        
+                        # Write output to the pipe
+                        write_pipe.write(output)
+                        write_pipe.close()
+                        
+                        # Create a mock process object
+                        class MockProcess:
+                            def __init__(self, read_pipe, exit_code):
+                                self.stdout = read_pipe
+                                self._exit_code = exit_code
+                            
+                            def wait(self):
+                                return self._exit_code
+                        
+                        mock_process = MockProcess(read_pipe, exit_code)
+                        processes.append(mock_process)
+                    else:
+                        # Last command in pipeline - execute normally
+                        exit_code = builtin_cmd.execute(args, input_data)
+                        return exit_code
                 else:
                     # External command
                     try:
