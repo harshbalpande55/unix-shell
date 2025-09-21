@@ -54,8 +54,17 @@ class Shell:
         
         # Return the completion at the given state
         if state < len(self._current_completions):
-            return self._current_completions[state]
+            completion = self._current_completions[state]
+            # Add space after command completions
+            if self._is_command_completion(line, cursor_pos):
+                completion += " "
+            return completion
         return None
+    
+    def _is_command_completion(self, line: str, cursor_pos: int) -> bool:
+        """Check if we're completing a command (first word)."""
+        before_cursor = line[:cursor_pos].strip()
+        return not before_cursor or len(before_cursor.split()) <= 1
     
     def run(self):
         """Main shell loop - Read-Eval-Print Loop (REPL)."""

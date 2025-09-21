@@ -43,6 +43,9 @@ class Autocompletion:
         # If only one completion, use it
         if len(completions) == 1:
             completion = completions[0]
+            # Add space after command completions
+            if context == "command":
+                completion += " "
             new_line = input_line[:word_start] + completion + input_line[word_end:]
             new_cursor = word_start + len(completion)
             return [completion], new_cursor
