@@ -157,7 +157,10 @@ class CdCommand(BuiltinCommand):
             return 1
         
         # Default to home directory if no arguments
-        target_dir = args[0] if args else os.path.expanduser("~")
+        target_dir = args[0] if args else "~"
+        
+        # Expand ~ to home directory
+        target_dir = os.path.expanduser(target_dir)
         
         try:
             os.chdir(target_dir)
