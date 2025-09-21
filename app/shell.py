@@ -42,12 +42,9 @@ class Shell:
         
         # Initialize completion state
         self._completion_state = {
-            'last_line': '',
-            'last_cursor': 0,
-            'tab_count': 0,
-            'last_completions': []
+            'last_text': '',
+            'count': 0
         }
-        self._original_completions = []
         
         # Try to load history file
         try:
@@ -57,33 +54,18 @@ class Shell:
     
     def _completer(self, text: str, state: int) -> Optional[str]:
         """Readline completer function."""
-        
         if state == 0:
             # Get the current line and cursor position
             line = readline.get_line_buffer()
             cursor_pos = readline.get_begidx()
             
-            # Check if this is the same completion context as before
-            if (line == self._completion_state['last_line'] and 
-                cursor_pos == self._completion_state['last_cursor']):
-                # Same context, increment tab count
-                self._completion_state['tab_count'] += 1
-            else:
-                # New context, reset tab count
-                self._completion_state['tab_count'] = 1
-                self._completion_state['last_line'] = line
-                self._completion_state['last_cursor'] = cursor_pos
+            # Reset the tab counter if text is modified
+            if self._completion_state['last_text'] != text:
+                self._completion_state['count'] = 0
+                self._completion_state['last_text'] = text
             
             # Get completions
             completions, _ = self.autocompletion.complete(line, cursor_pos)
-            self._completion_state['last_completions'] = completions
-            
-            # Store original completions before they get modified
-            if not hasattr(self, '_original_completions'):
-                self._original_completions = []
-            # Only update original completions if we have multiple completions
-            if len(completions) > 1:
-                self._original_completions = completions
             
             # Store completions for this completion session
             if not hasattr(self, '_current_completions'):
@@ -91,48 +73,28 @@ class Shell:
             self._current_completions = completions
             
             # Handle multiple completions for command context
-            if (len(completions) > 1 and 
-                self._is_command_completion(line, cursor_pos) and
-                self._completion_state['tab_count'] == 1):
-                # First TAB press for multiple matches - ring bell
-                sys.stdout.write('\a')
-                sys.stdout.flush()
-                return None
-            elif (len(completions) > 1 and 
-                  self._is_command_completion(line, cursor_pos) and
-                  self._completion_state['tab_count'] == 2):
-                # Second TAB press for multiple matches - show list
-                self._show_completion_list(completions)
-                return None
+            if len(completions) > 1 and self._is_command_completion(line, cursor_pos):
+                if self._completion_state['count'] == 0:
+                    # Check if all matches start with the first match (partial completion)
+                    if all(match.startswith(completions[0]) for match in completions[1:]):
+                        return completions[0]
+                    
+                    # Ring bell for multiple completions
+                    sys.stdout.write('\a')
+                    self._completion_state['count'] += 1
+                    return None
+                else:
+                    # Show list of completions
+                    print('\n' + '  '.join(completions))
+                    sys.stdout.write('$ ' + text)
+                    return None
         
         # Return the completion at the given state
         if state < len(self._current_completions):
             completion = self._current_completions[state]
-            # Debug: print what we're returning
-            if 'xyz' in completion:
-                print(f"DEBUG: Returning completion '{completion}' for state {state}", file=sys.stderr)
-            
-            # If we have multiple completions and this is a partial completion case,
-            # return the common prefix for the first state
-            if (len(self._current_completions) > 1 and 
-                state == 0 and 
-                self._is_command_completion(line, cursor_pos) and
-                self._can_do_partial_completion(self._current_completions)):
-                # Return the common prefix
-                common_prefix = self._find_common_prefix(self._current_completions)
-                if self._is_partial_completion(common_prefix):
-                    return common_prefix
-                else:
-                    return common_prefix + " "
-            
-            # Add space after command completions only if it's a complete command
-            if (self._is_command_completion(line, cursor_pos) and 
-                len(self._current_completions) == 1 and
-                not self._is_partial_completion(completion)):
+            # Add space after command completions
+            if self._is_command_completion(readline.get_line_buffer(), readline.get_begidx()):
                 completion += " "
-            # For partial completions, ensure no trailing space
-            if self._is_partial_completion(completion.rstrip()):
-                completion = completion.rstrip()
             return completion
         return None
     
@@ -141,59 +103,6 @@ class Shell:
         before_cursor = line[:cursor_pos].strip()
         return not before_cursor or len(before_cursor.split()) <= 1
     
-    def _is_partial_completion(self, completion: str) -> bool:
-        """Check if this is a partial completion (ends with underscore or is a common prefix)."""
-        return completion.endswith('_') or self._is_common_prefix_completion(completion)
-    
-    def _can_do_partial_completion(self, completions: List[str]) -> bool:
-        """Check if we can do partial completion (one executable is prefix of another)."""
-        # Check if any completion is a prefix of another
-        for i, completion1 in enumerate(completions):
-            for j, completion2 in enumerate(completions):
-                if i != j and completion1.startswith(completion2):
-                    return True
-                if i != j and completion2.startswith(completion1):
-                    return True
-        return False
-    
-    def _find_common_prefix(self, completions: List[str]) -> str:
-        """Find the common prefix of all completions."""
-        if not completions:
-            return ""
-        
-        if len(completions) == 1:
-            return completions[0]
-        
-        # Find the shortest string
-        shortest = min(completions, key=len)
-        
-        # Find common prefix
-        for i, char in enumerate(shortest):
-            for completion in completions:
-                if i >= len(completion) or completion[i] != char:
-                    return shortest[:i]
-        
-        return shortest
-    
-    def _is_common_prefix_completion(self, completion: str) -> bool:
-        """Check if this completion is a common prefix that can be extended further."""
-        # This is a heuristic: if the completion ends with a word that could be extended
-        # and we have multiple original completions, it's likely a partial completion
-        return (len(self._original_completions) > 1 and 
-                any(comp.startswith(completion) and comp != completion 
-                    for comp in self._original_completions))
-    
-    def _show_completion_list(self, completions: List[str]) -> None:
-        """Show list of completions separated by 2 spaces."""
-        # Print newline
-        sys.stdout.write('\n')
-        # Print completions separated by 2 spaces
-        sys.stdout.write('  '.join(completions))
-        # Print newline and prompt with current line
-        sys.stdout.write('\n')
-        current_line = readline.get_line_buffer()
-        sys.stdout.write(self.prompt + current_line)
-        sys.stdout.flush()
     
     def run(self):
         """Main shell loop - Read-Eval-Print Loop (REPL)."""
