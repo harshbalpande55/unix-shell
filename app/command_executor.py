@@ -39,13 +39,12 @@ class CommandExecutor:
             builtin_cmd = self.builtin_registry.get_command(command)
             return builtin_cmd.execute(args)
         
-        # Handle external commands (for now, show command not found)
-        print(f"{input_line}: command not found")
-        return 127  # Standard "command not found" exit code
+        # Handle external commands
+        return self.execute_external_command(command, args)
     
     def execute_external_command(self, command: str, args: List[str]) -> int:
         """
-        Execute an external command (placeholder for future implementation).
+        Execute an external command using subprocess.
         
         Args:
             command: Command name
@@ -54,14 +53,17 @@ class CommandExecutor:
         Returns:
             Exit code from the external command
         """
-        # TODO: Implement external command execution
-        # This would use subprocess to run external programs
         try:
-            result = subprocess.run([command] + args, capture_output=True, text=True)
+            # Use subprocess to run the external command
+            # Don't capture output so it displays in real-time
+            result = subprocess.run([command] + args)
             return result.returncode
         except FileNotFoundError:
             print(f"{command}: command not found")
             return 127
+        except PermissionError:
+            print(f"{command}: Permission denied")
+            return 126
         except Exception as e:
             print(f"Error executing {command}: {e}")
             return 1
