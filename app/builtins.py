@@ -58,12 +58,16 @@ class ExitCommand(BuiltinCommand):
 
 
 class EchoCommand(BuiltinCommand):
-    """Echo builtin command (placeholder for future implementation)."""
+    """Echo builtin command."""
     
     def execute(self, args: List[str]) -> int:
-        """Execute echo command."""
-        # TODO: Implement echo functionality
-        print("echo: not implemented yet")
+        """Execute echo command - prints arguments separated by spaces."""
+        if args:
+            # Join all arguments with spaces and print
+            print(" ".join(args))
+        else:
+            # No arguments, print empty line
+            print()
         return 0
     
     def get_name(self) -> str:
