@@ -58,6 +58,18 @@ class Shell:
             'last_text': '',
             'count': 0
         }
+        
+        # Store HISTFILE path for saving on exit
+        self._histfile = os.environ.get('HISTFILE')
+    
+    def _save_history(self):
+        """Save current history to HISTFILE if set."""
+        if self._histfile:
+            try:
+                readline.write_history_file(self._histfile)
+            except (OSError, IOError):
+                # If we can't write to the file, that's fine
+                pass
     
     def _completer(self, text: str, state: int) -> Optional[str]:
         """Readline completer function."""
@@ -120,6 +132,7 @@ class Shell:
                     command_line = input(self.prompt)
                 except EOFError:
                     # Handle Ctrl+D (EOF)
+                    self._save_history()
                     break
                 
                 # Add history -a commands to history BEFORE execution so they can append themselves
@@ -128,13 +141,22 @@ class Shell:
                     if current_length == 0 or readline.get_history_item(current_length) != command_line:
                         readline.add_history(command_line)
                 
+                # Add exit commands to history BEFORE execution so they can be saved
+                if command_line.strip() and command_line.strip().startswith('exit'):
+                    current_length = readline.get_current_history_length()
+                    if current_length == 0 or readline.get_history_item(current_length) != command_line:
+                        readline.add_history(command_line)
+                    # Save history before executing exit command
+                    self._save_history()
+                
                 # Execute command (this will handle history expansion)
                 exit_code = self.executor.execute(command_line)
                 
                 # Add to history after execution (only if not empty and not already the last command)
                 # Don't add history -r commands to history as they load history from file
                 # Don't add history -a commands as they were already added before execution
-                if command_line.strip() and not command_line.strip().startswith('history -r') and not command_line.strip().startswith('history -a '):
+                # Don't add exit commands as they were already added before execution
+                if command_line.strip() and not command_line.strip().startswith('history -r') and not command_line.strip().startswith('history -a ') and not command_line.strip().startswith('exit'):
                     current_length = readline.get_current_history_length()
                     if current_length == 0 or readline.get_history_item(current_length) != command_line:
                         readline.add_history(command_line)
