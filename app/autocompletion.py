@@ -55,7 +55,7 @@ class Autocompletion:
                 if self._can_do_partial_completion(completions, common_prefix):
                     new_line = input_line[:word_start] + common_prefix + input_line[word_end:]
                     new_cursor = word_start + len(common_prefix)
-                    return [common_prefix], new_cursor
+                    return completions, new_cursor  # Return original completions for shell to handle
                 else:
                     # Regular multiple completion behavior
                     new_line = input_line[:word_start] + common_prefix + input_line[word_end:]

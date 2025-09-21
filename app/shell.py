@@ -47,6 +47,7 @@ class Shell:
             'tab_count': 0,
             'last_completions': []
         }
+        self._original_completions = []
         
         # Try to load history file
         try:
@@ -76,15 +77,17 @@ class Shell:
             completions, _ = self.autocompletion.complete(line, cursor_pos)
             self._completion_state['last_completions'] = completions
             
+            # Store original completions before they get modified
+            if not hasattr(self, '_original_completions'):
+                self._original_completions = []
+            # Only update original completions if we have multiple completions
+            if len(completions) > 1:
+                self._original_completions = completions
+            
             # Store completions for this completion session
             if not hasattr(self, '_current_completions'):
                 self._current_completions = []
             self._current_completions = completions
-            
-            # Store original completions for partial completion detection
-            if not hasattr(self, '_original_completions'):
-                self._original_completions = []
-            self._original_completions = completions
             
             # Handle multiple completions for command context
             if (len(completions) > 1 and 
@@ -104,6 +107,20 @@ class Shell:
         # Return the completion at the given state
         if state < len(self._current_completions):
             completion = self._current_completions[state]
+            
+            # If we have multiple completions and this is a partial completion case,
+            # return the common prefix for the first state
+            if (len(self._current_completions) > 1 and 
+                state == 0 and 
+                self._is_command_completion(line, cursor_pos) and
+                self._can_do_partial_completion(self._current_completions)):
+                # Return the common prefix
+                common_prefix = self._find_common_prefix(self._current_completions)
+                if self._is_partial_completion(common_prefix):
+                    return common_prefix
+                else:
+                    return common_prefix + " "
+            
             # Add space after command completions only if it's a complete command
             if (self._is_command_completion(line, cursor_pos) and 
                 len(self._current_completions) == 1 and
@@ -112,9 +129,6 @@ class Shell:
             # For partial completions, ensure no trailing space
             if self._is_partial_completion(completion.rstrip()):
                 completion = completion.rstrip()
-            # Debug output
-            if 'xyz' in completion:
-                print(f"DEBUG: state={state}, completion='{completion}', is_partial={self._is_partial_completion(completion.rstrip())}", file=sys.stderr)
             return completion
         return None
     
@@ -126,6 +140,36 @@ class Shell:
     def _is_partial_completion(self, completion: str) -> bool:
         """Check if this is a partial completion (ends with underscore or is a common prefix)."""
         return completion.endswith('_') or self._is_common_prefix_completion(completion)
+    
+    def _can_do_partial_completion(self, completions: List[str]) -> bool:
+        """Check if we can do partial completion (one executable is prefix of another)."""
+        # Check if any completion is a prefix of another
+        for i, completion1 in enumerate(completions):
+            for j, completion2 in enumerate(completions):
+                if i != j and completion1.startswith(completion2):
+                    return True
+                if i != j and completion2.startswith(completion1):
+                    return True
+        return False
+    
+    def _find_common_prefix(self, completions: List[str]) -> str:
+        """Find the common prefix of all completions."""
+        if not completions:
+            return ""
+        
+        if len(completions) == 1:
+            return completions[0]
+        
+        # Find the shortest string
+        shortest = min(completions, key=len)
+        
+        # Find common prefix
+        for i, char in enumerate(shortest):
+            for completion in completions:
+                if i >= len(completion) or completion[i] != char:
+                    return shortest[:i]
+        
+        return shortest
     
     def _is_common_prefix_completion(self, completion: str) -> bool:
         """Check if this completion is a common prefix that can be extended further."""
