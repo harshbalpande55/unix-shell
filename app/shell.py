@@ -104,11 +104,11 @@ class Shell:
     def _show_completion_list(self, completions: List[str]) -> None:
         """Show list of completions separated by 2 spaces."""
         # Print newline
-        print()
+        sys.stdout.write('\n')
         # Print completions separated by 2 spaces
-        print('  '.join(completions))
+        sys.stdout.write('  '.join(completions))
         # Print newline and prompt with current line
-        print()
+        sys.stdout.write('\n')
         current_line = readline.get_line_buffer()
         sys.stdout.write(self.prompt + current_line)
         sys.stdout.flush()
