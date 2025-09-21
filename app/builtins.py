@@ -185,10 +185,33 @@ class CdCommand(BuiltinCommand):
 
 
 class HistoryCommand(BuiltinCommand):
-    """History builtin command - lists previously executed commands."""
+    """History builtin command - lists previously executed commands and manages history files."""
     
     def execute(self, args: List[str], stdin_input: str = None) -> int:
-        """Execute history command - lists previously executed commands."""
+        """Execute history command with support for file operations."""
+        # Handle options
+        if args and args[0].startswith('-'):
+            option = args[0]
+            if len(args) < 2:
+                print("history: filename required")
+                return 1
+            
+            filename = args[1]
+            
+            if option == '-r':
+                # Read history from file
+                return self._read_history_from_file(filename)
+            elif option == '-w':
+                # Write history to file
+                return self._write_history_to_file(filename)
+            elif option == '-a':
+                # Append history to file
+                return self._append_history_to_file(filename)
+            else:
+                print(f"history: invalid option {option}")
+                return 1
+        
+        # Handle numeric argument (limit)
         if len(args) > 1:
             print("history: too many arguments")
             return 1
@@ -220,6 +243,42 @@ class HistoryCommand(BuiltinCommand):
                 print(f"{i:4d}  {history_item}")
         
         return 0
+    
+    def _read_history_from_file(self, filename: str) -> int:
+        """Read history from file."""
+        try:
+            readline.read_history_file(filename)
+            return 0
+        except (OSError, IOError) as e:
+            print(f"history: {filename}: {e}")
+            return 1
+    
+    def _write_history_to_file(self, filename: str) -> int:
+        """Write history to file."""
+        try:
+            readline.write_history_file(filename)
+            return 0
+        except (OSError, IOError) as e:
+            print(f"history: {filename}: {e}")
+            return 1
+    
+    def _append_history_to_file(self, filename: str) -> int:
+        """Append history to file."""
+        try:
+            # Get current history length
+            history_length = readline.get_current_history_length()
+            
+            # Append new entries to file
+            with open(filename, 'a') as f:
+                for i in range(1, history_length + 1):
+                    history_item = readline.get_history_item(i)
+                    if history_item:
+                        f.write(f"{history_item}\n")
+            
+            return 0
+        except (OSError, IOError) as e:
+            print(f"history: {filename}: {e}")
+            return 1
     
     def get_name(self) -> str:
         return "history"
