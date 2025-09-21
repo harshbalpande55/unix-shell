@@ -28,6 +28,9 @@ class Shell:
         readline.set_completer(self._completer)
         readline.parse_and_bind("tab: complete")
         
+        # Configure readline to add space after completions
+        readline.set_completer_delims(' \t\n')
+        
         # Set up history
         readline.set_history_length(1000)
         
@@ -55,9 +58,6 @@ class Shell:
         # Return the completion at the given state
         if state < len(self._current_completions):
             completion = self._current_completions[state]
-            # Add space after command completions
-            if self._is_command_completion(line, cursor_pos):
-                completion += " "
             return completion
         return None
     
