@@ -4,6 +4,7 @@ Builtin Commands Module
 Handles all builtin shell commands using the Command pattern.
 """
 
+import os
 import sys
 from abc import ABC, abstractmethod
 from typing import List, Dict, Type
@@ -74,6 +75,57 @@ class EchoCommand(BuiltinCommand):
         return "echo"
 
 
+class TypeCommand(BuiltinCommand):
+    """Type builtin command - shows how a command would be interpreted."""
+    
+    def __init__(self, builtin_registry):
+        self.builtin_registry = builtin_registry
+    
+    def execute(self, args: List[str]) -> int:
+        """Execute type command - shows command type information."""
+        if not args:
+            print("type: missing argument")
+            return 1
+        
+        for command_name in args:
+            self._show_command_type(command_name)
+        
+        return 0
+    
+    def _show_command_type(self, command_name: str):
+        """Show the type of a command."""
+        # Check if it's a builtin command
+        if self.builtin_registry.is_builtin(command_name):
+            print(f"{command_name} is a shell builtin")
+            return
+        
+        # Check if it's an external command in PATH
+        executable_path = self._find_executable(command_name)
+        if executable_path:
+            print(f"{command_name} is {executable_path}")
+            return
+        
+        # Command not found
+        print(f"{command_name} not found")
+    
+    def _find_executable(self, command_name: str) -> str:
+        """Find executable in PATH directories."""
+        path_dirs = os.environ.get('PATH', '').split(os.pathsep)
+        
+        for directory in path_dirs:
+            if not directory:
+                continue
+            
+            executable_path = os.path.join(directory, command_name)
+            if os.path.isfile(executable_path) and os.access(executable_path, os.X_OK):
+                return executable_path
+        
+        return None
+    
+    def get_name(self) -> str:
+        return "type"
+
+
 class BuiltinRegistry:
     """Registry for builtin commands using Registry pattern."""
     
@@ -85,6 +137,8 @@ class BuiltinRegistry:
         """Register default builtin commands."""
         self.register(ExitCommand())
         self.register(EchoCommand())
+        # Register type command after other commands are registered
+        self.register(TypeCommand(self))
     
     def register(self, command: BuiltinCommand):
         """Register a builtin command."""
