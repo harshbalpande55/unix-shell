@@ -265,15 +265,26 @@ class HistoryCommand(BuiltinCommand):
     def _append_history_to_file(self, filename: str) -> int:
         """Append history to file."""
         try:
+            # Read existing history from file to avoid duplicates
+            existing_commands = set()
+            try:
+                with open(filename, 'r') as f:
+                    for line in f:
+                        existing_commands.add(line.strip())
+            except FileNotFoundError:
+                # File doesn't exist yet, that's fine
+                pass
+            
             # Get current history length
             history_length = readline.get_current_history_length()
             
-            # Append new entries to file
+            # Append only new entries to file
             with open(filename, 'a') as f:
                 for i in range(1, history_length + 1):
                     history_item = readline.get_history_item(i)
-                    if history_item:
+                    if history_item and history_item not in existing_commands:
                         f.write(f"{history_item}\n")
+                        existing_commands.add(history_item)  # Track what we've written
             
             return 0
         except (OSError, IOError) as e:
