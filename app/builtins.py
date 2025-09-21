@@ -6,6 +6,7 @@ Handles all builtin shell commands using the Command pattern.
 
 import os
 import sys
+import readline
 from abc import ABC, abstractmethod
 from typing import List, Dict, Type
 
@@ -183,6 +184,31 @@ class CdCommand(BuiltinCommand):
         return "cd"
 
 
+class HistoryCommand(BuiltinCommand):
+    """History builtin command - lists previously executed commands."""
+    
+    def execute(self, args: List[str], stdin_input: str = None) -> int:
+        """Execute history command - lists previously executed commands."""
+        if args:
+            print("history: too many arguments")
+            return 1
+        
+        # Get the current history length
+        history_length = readline.get_current_history_length()
+        
+        # Display history with line numbers
+        for i in range(1, history_length + 1):
+            # Get history item (1-indexed)
+            history_item = readline.get_history_item(i)
+            if history_item:
+                print(f"{i:4d}  {history_item}")
+        
+        return 0
+    
+    def get_name(self) -> str:
+        return "history"
+
+
 class BuiltinRegistry:
     """Registry for builtin commands using Registry pattern."""
     
@@ -196,6 +222,7 @@ class BuiltinRegistry:
         self.register(EchoCommand())
         self.register(PwdCommand())
         self.register(CdCommand())
+        self.register(HistoryCommand())
         # Register type command after other commands are registered
         self.register(TypeCommand(self))
     
