@@ -115,14 +115,14 @@ class Shell:
                     # Handle Ctrl+D (EOF)
                     break
                 
-                # Add to history (only if not empty and not already the last command)
+                # Execute command (this will handle history expansion)
+                exit_code = self.executor.execute(command_line)
+                
+                # Add to history after execution (only if not empty and not already the last command)
                 if command_line.strip():
                     current_length = readline.get_current_history_length()
                     if current_length == 0 or readline.get_history_item(current_length) != command_line:
                         readline.add_history(command_line)
-                
-                # Execute command
-                exit_code = self.executor.execute(command_line)
                 
                 # Check if we should continue (exit command will terminate the process)
                 if exit_code is not None and exit_code != 0:

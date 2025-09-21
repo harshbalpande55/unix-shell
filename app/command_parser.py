@@ -5,6 +5,7 @@ Handles parsing of shell commands and arguments with proper quoting support.
 """
 
 import re
+import readline
 from typing import List, Tuple
 
 
@@ -14,7 +15,7 @@ class CommandParser:
     @staticmethod
     def parse_command(input_line: str) -> Tuple[str, List[str]]:
         """
-        Parse a command line into command and arguments with proper quoting.
+        Parse a command line into command and arguments with proper quoting and history expansion.
         
         Args:
             input_line: Raw input line from user
@@ -25,8 +26,11 @@ class CommandParser:
         if not input_line.strip():
             return "", []
         
+        # Expand history references first
+        expanded_line = CommandParser._expand_history(input_line.strip())
+        
         # Use regex to split by spaces while respecting quotes
-        parts = CommandParser._split_with_quotes(input_line.strip())
+        parts = CommandParser._split_with_quotes(expanded_line)
         
         if not parts:
             return "", []
@@ -108,3 +112,47 @@ class CommandParser:
             result.append(current)
         
         return result
+    
+    @staticmethod
+    def _expand_history(input_line: str) -> str:
+        """
+        Expand history references in the input line.
+        
+        Args:
+            input_line: Input line that may contain history references
+            
+        Returns:
+            Expanded line with history references replaced
+        """
+        if not input_line.startswith('!'):
+            return input_line
+        
+        # Handle !! (last command)
+        if input_line == '!!':
+            history_length = readline.get_current_history_length()
+            if history_length > 0:
+                last_command = readline.get_history_item(history_length)
+                if last_command:
+                    return last_command
+            return input_line  # Return as-is if no history
+        
+        # Handle !N (command number N)
+        if input_line.startswith('!') and len(input_line) > 1:
+            try:
+                # Extract the number after !
+                number_str = input_line[1:]
+                if number_str.isdigit():
+                    command_number = int(number_str)
+                    history_length = readline.get_current_history_length()
+                    
+                    if 1 <= command_number <= history_length:
+                        history_command = readline.get_history_item(command_number)
+                        if history_command:
+                            return history_command
+                    # If command number is out of range, return as-is
+                    return input_line
+            except (ValueError, IndexError):
+                # If parsing fails, return as-is
+                return input_line
+        
+        return input_line
