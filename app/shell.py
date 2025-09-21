@@ -28,8 +28,14 @@ class Shell:
         readline.set_completer(self._completer)
         readline.parse_and_bind("tab: complete")
         
-        # Configure readline to add space after completions
+        # Configure readline delimiters
         readline.set_completer_delims(' \t\n')
+        
+        # Try to prevent automatic space addition
+        try:
+            readline.parse_and_bind("set disable-completion off")
+        except:
+            pass
         
         # Set up history
         readline.set_history_length(1000)
@@ -106,6 +112,9 @@ class Shell:
             # For partial completions, ensure no trailing space
             if self._is_partial_completion(completion.rstrip()):
                 completion = completion.rstrip()
+            # Debug output
+            if 'xyz' in completion:
+                print(f"DEBUG: state={state}, completion='{completion}', is_partial={self._is_partial_completion(completion.rstrip())}", file=sys.stderr)
             return completion
         return None
     
