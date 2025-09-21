@@ -57,9 +57,6 @@ class Shell:
     
     def _completer(self, text: str, state: int) -> Optional[str]:
         """Readline completer function."""
-        # Debug: print all calls
-        if 'xyz' in text or 'xyz' in readline.get_line_buffer():
-            print(f"DEBUG: Completer called with text='{text}', state={state}", file=sys.stderr)
         
         if state == 0:
             # Get the current line and cursor position
@@ -111,9 +108,6 @@ class Shell:
         # Return the completion at the given state
         if state < len(self._current_completions):
             completion = self._current_completions[state]
-            # Debug: print what we're returning
-            if 'xyz' in completion:
-                print(f"DEBUG: Returning completion '{completion}' for state {state}", file=sys.stderr)
             
             # If we have multiple completions and this is a partial completion case,
             # return the common prefix for the first state
