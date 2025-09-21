@@ -14,12 +14,13 @@ class BuiltinCommand(ABC):
     """Abstract base class for builtin commands."""
     
     @abstractmethod
-    def execute(self, args: List[str]) -> int:
+    def execute(self, args: List[str], stdin_input: str = None) -> int:
         """
         Execute the builtin command.
         
         Args:
             args: Command arguments
+            stdin_input: Input from stdin (for pipeline support)
             
         Returns:
             Exit code (0 for success, non-zero for error)
@@ -35,7 +36,7 @@ class BuiltinCommand(ABC):
 class ExitCommand(BuiltinCommand):
     """Exit builtin command."""
     
-    def execute(self, args: List[str]) -> int:
+    def execute(self, args: List[str], stdin_input: str = None) -> int:
         """Execute exit command with optional exit code."""
         if len(args) == 0:
             # No argument provided, exit with code 0
@@ -61,7 +62,7 @@ class ExitCommand(BuiltinCommand):
 class EchoCommand(BuiltinCommand):
     """Echo builtin command."""
     
-    def execute(self, args: List[str]) -> int:
+    def execute(self, args: List[str], stdin_input: str = None) -> int:
         """Execute echo command - prints arguments separated by spaces."""
         if args:
             # Join all arguments with spaces and print
@@ -81,7 +82,7 @@ class TypeCommand(BuiltinCommand):
     def __init__(self, builtin_registry):
         self.builtin_registry = builtin_registry
     
-    def execute(self, args: List[str]) -> int:
+    def execute(self, args: List[str], stdin_input: str = None) -> int:
         """Execute type command - shows command type information."""
         if not args:
             print("type: missing argument")
@@ -129,7 +130,7 @@ class TypeCommand(BuiltinCommand):
 class PwdCommand(BuiltinCommand):
     """Pwd builtin command - prints current working directory."""
     
-    def execute(self, args: List[str]) -> int:
+    def execute(self, args: List[str], stdin_input: str = None) -> int:
         """Execute pwd command - prints current working directory."""
         if args:
             print("pwd: too many arguments")
@@ -150,7 +151,7 @@ class PwdCommand(BuiltinCommand):
 class CdCommand(BuiltinCommand):
     """Cd builtin command - changes current working directory."""
     
-    def execute(self, args: List[str]) -> int:
+    def execute(self, args: List[str], stdin_input: str = None) -> int:
         """Execute cd command - changes current working directory."""
         if len(args) > 1:
             print("cd: too many arguments")

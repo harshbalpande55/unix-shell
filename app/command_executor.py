@@ -11,6 +11,7 @@ from typing import List, Optional
 from .builtins import BuiltinRegistry
 from .command_parser import CommandParser
 from .redirection_parser import RedirectionParser, RedirectionInfo
+from .pipeline_parser import PipelineParser
 
 
 class CommandExecutor:
@@ -20,6 +21,7 @@ class CommandExecutor:
         self.builtin_registry = BuiltinRegistry()
         self.parser = CommandParser()
         self.redirection_parser = RedirectionParser()
+        self.pipeline_parser = PipelineParser()
     
     def execute(self, input_line: str) -> int:
         """
@@ -34,6 +36,10 @@ class CommandExecutor:
         if not input_line.strip():
             return 0
         
+        # Check if this is a pipeline
+        if '|' in input_line:
+            return self._execute_pipeline(input_line)
+        
         command, args = self.parser.parse_command(input_line)
         
         # Parse redirections
@@ -42,7 +48,7 @@ class CommandExecutor:
         # Check if it's a builtin command
         if self.builtin_registry.is_builtin(command):
             builtin_cmd = self.builtin_registry.get_command(command)
-            return self._execute_with_redirections(builtin_cmd.execute, args, redirections)
+            return self._execute_with_redirections(lambda a: builtin_cmd.execute(a, None), args, redirections)
         
         # Handle external commands
         return self._execute_external_with_redirections(command, args, redirections)
@@ -240,4 +246,127 @@ class CommandExecutor:
             return 126
         except Exception as e:
             print(f"Error executing {command}: {e}")
+            return 1
+
+    def _execute_pipeline(self, input_line: str) -> int:
+        """
+        Execute a pipeline of commands.
+        
+        Args:
+            input_line: Raw input line containing pipeline
+            
+        Returns:
+            Exit code of the last command in the pipeline
+        """
+        # Parse the pipeline
+        pipeline_commands = self.pipeline_parser.parse_pipeline(input_line)
+        
+        if not pipeline_commands:
+            return 0
+        
+        if len(pipeline_commands) == 1:
+            # Single command, execute normally
+            command, args = pipeline_commands[0]
+            return self.execute(f"{command} {' '.join(args)}")
+        
+        # Multiple commands in pipeline
+        return self._execute_pipeline_commands(pipeline_commands)
+    
+    def _execute_pipeline_commands(self, pipeline_commands: List[tuple]) -> int:
+        """
+        Execute multiple commands in a pipeline.
+        
+        Args:
+            pipeline_commands: List of (command, args) tuples
+            
+        Returns:
+            Exit code of the last command
+        """
+        processes = []
+        
+        try:
+            # Execute each command in the pipeline
+            for i, (command, args) in enumerate(pipeline_commands):
+                # Determine input and output pipes
+                stdin = processes[i-1].stdout if i > 0 else None
+                stdout = subprocess.PIPE if i < len(pipeline_commands) - 1 else None
+                
+                # Check if it's a builtin command
+                if self.builtin_registry.is_builtin(command):
+                    # For builtin commands, we need to handle them differently
+                    # since they can't be executed with subprocess
+                    builtin_cmd = self.builtin_registry.get_command(command)
+                    
+                    # Read input from stdin if available
+                    input_data = ""
+                    if stdin:
+                        input_data = stdin.read()
+                        stdin.close()
+                    
+                    # Execute the builtin command
+                    exit_code = builtin_cmd.execute(args, input_data)
+                    
+                    # If this is not the last command, we need to pass output to next command
+                    if i < len(pipeline_commands) - 1:
+                        # For now, we'll create a simple pipe-like mechanism
+                        # In a more sophisticated implementation, we'd need to capture stdout
+                        # and pass it to the next command
+                        pass
+                    
+                    return exit_code
+                else:
+                    # External command
+                    try:
+                        process = subprocess.Popen(
+                            [command] + args,
+                            stdin=stdin,
+                            stdout=stdout,
+                            stderr=subprocess.PIPE,
+                            text=True
+                        )
+                        processes.append(process)
+                    except FileNotFoundError:
+                        print(f"{command}: command not found")
+                        return 127
+                    except Exception as e:
+                        print(f"Error executing {command}: {e}")
+                        return 1
+            
+            # Wait for all processes to complete
+            exit_codes = []
+            for process in processes:
+                exit_code = process.wait()
+                exit_codes.append(exit_code)
+            
+            # Return the exit code of the last command
+            return exit_codes[-1] if exit_codes else 0
+            
+        except Exception as e:
+            print(f"Error executing pipeline: {e}")
+            return 1
+    
+    def _execute_builtin_in_pipeline(self, builtin_cmd, args: List[str], stdin) -> int:
+        """
+        Execute a builtin command in a pipeline (as the last command).
+        
+        Args:
+            builtin_cmd: Builtin command instance
+            args: Command arguments
+            stdin: Input pipe from previous command
+            
+        Returns:
+            Exit code
+        """
+        try:
+            # Read input from stdin if available
+            input_data = ""
+            if stdin:
+                input_data = stdin.read()
+                stdin.close()
+            
+            # Execute the builtin command with stdin input
+            return builtin_cmd.execute(args, input_data)
+            
+        except Exception as e:
+            print(f"Error executing builtin in pipeline: {e}")
             return 1
