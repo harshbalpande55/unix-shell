@@ -103,6 +103,9 @@ class Shell:
                 len(self._current_completions) == 1 and
                 not self._is_partial_completion(completion)):
                 completion += " "
+            # For partial completions, ensure no trailing space
+            if self._is_partial_completion(completion.rstrip()):
+                completion = completion.rstrip()
             return completion
         return None
     
