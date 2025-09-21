@@ -66,9 +66,9 @@ class CommandParser:
                         i += 1
                         next_char = text[i]
                         if next_char in ['"', '\\', '$', '`', 'n']:
-                            # Special handling for \n - treat as literal \n
+                            # Special handling for \n - interpret as newline
                             if next_char == 'n':
-                                current += '\\n'
+                                current += '\n'
                             else:
                                 current += next_char
                         else:
@@ -81,7 +81,15 @@ class CommandParser:
                     if i + 1 < len(text):
                         i += 1
                         next_char = text[i]
-                        current += next_char
+                        # Handle special escape sequences
+                        if next_char == 'n':
+                            current += '\n'
+                        elif next_char == 't':
+                            current += '\t'
+                        elif next_char == 'r':
+                            current += '\r'
+                        else:
+                            current += next_char
                     else:
                         current += char
             elif char == "'" and not in_double_quotes:
