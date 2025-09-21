@@ -93,8 +93,10 @@ class Shell:
         # Return the completion at the given state
         if state < len(self._current_completions):
             completion = self._current_completions[state]
-            # Add space after command completions
-            if self._is_command_completion(line, cursor_pos):
+            # Add space after command completions only if it's a complete command
+            if (self._is_command_completion(line, cursor_pos) and 
+                len(self._current_completions) == 1 and
+                not self._is_partial_completion(completion)):
                 completion += " "
             return completion
         return None
@@ -103,6 +105,10 @@ class Shell:
         """Check if we're completing a command (first word)."""
         before_cursor = line[:cursor_pos].strip()
         return not before_cursor or len(before_cursor.split()) <= 1
+    
+    def _is_partial_completion(self, completion: str) -> bool:
+        """Check if this is a partial completion (ends with underscore)."""
+        return completion.endswith('_')
     
     def _show_completion_list(self, completions: List[str]) -> None:
         """Show list of completions separated by 2 spaces."""

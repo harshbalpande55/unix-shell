@@ -51,9 +51,16 @@ class Autocompletion:
         elif len(completions) > 1:
             common_prefix = self._find_common_prefix(completions)
             if common_prefix and common_prefix != current_word:
-                new_line = input_line[:word_start] + common_prefix + input_line[word_end:]
-                new_cursor = word_start + len(common_prefix)
-                return completions, new_cursor
+                # Check if we can do partial completion (one is prefix of another)
+                if self._can_do_partial_completion(completions, common_prefix):
+                    new_line = input_line[:word_start] + common_prefix + input_line[word_end:]
+                    new_cursor = word_start + len(common_prefix)
+                    return [common_prefix], new_cursor
+                else:
+                    # Regular multiple completion behavior
+                    new_line = input_line[:word_start] + common_prefix + input_line[word_end:]
+                    new_cursor = word_start + len(common_prefix)
+                    return completions, new_cursor
             else:
                 # Show all completions
                 return completions, cursor_position
@@ -184,6 +191,17 @@ class Autocompletion:
                     return shortest[:i]
         
         return shortest
+    
+    def _can_do_partial_completion(self, completions: List[str], common_prefix: str) -> bool:
+        """Check if we can do partial completion (one executable is prefix of another)."""
+        # Check if any completion is a prefix of another
+        for i, completion1 in enumerate(completions):
+            for j, completion2 in enumerate(completions):
+                if i != j and completion1.startswith(completion2):
+                    return True
+                if i != j and completion2.startswith(completion1):
+                    return True
+        return False
     
     def show_completions(self, completions: List[str]) -> None:
         """Display available completions."""
