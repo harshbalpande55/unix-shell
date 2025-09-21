@@ -283,9 +283,17 @@ class HistoryCommand(BuiltinCommand):
                 for i in range(1, history_length + 1):
                     history_item = readline.get_history_item(i)
                     if history_item:
-                        # Special case: history -a commands should always be appended (allow duplicates)
+                        # Special case: only append the current history -a command, not future ones
                         if history_item.startswith('history -a ') and history_item.endswith(filename):
-                            f.write(f"{history_item}\n")
+                            # Only append if this is the last occurrence in history (the current one being executed)
+                            is_current_command = True
+                            for j in range(i + 1, history_length + 1):
+                                future_item = readline.get_history_item(j)
+                                if future_item == history_item:
+                                    is_current_command = False
+                                    break
+                            if is_current_command:
+                                f.write(f"{history_item}\n")
                         # Regular commands: only append if not already in file
                         elif history_item not in existing_commands:
                             f.write(f"{history_item}\n")
