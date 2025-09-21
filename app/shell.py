@@ -23,13 +23,16 @@ class Shell:
         self._setup_readline()
     
     def _setup_readline(self):
-        """Setup readline for autocompletion."""
+        """Setup readline for autocompletion and history navigation."""
         # Set up tab completion
         readline.set_completer(self._completer)
         readline.parse_and_bind("tab: complete")
         
         # Configure readline delimiters
         readline.set_completer_delims(' \t\n')
+        
+        # Arrow key navigation is handled automatically by readline
+        # when history is enabled and commands are added to history
         
         # Try to prevent automatic space addition
         try:
