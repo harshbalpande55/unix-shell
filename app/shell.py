@@ -5,9 +5,11 @@ Main shell implementation using proper object-oriented design.
 """
 
 import sys
+import readline
 from typing import Optional
 
 from .command_executor import CommandExecutor
+from .autocompletion import Autocompletion
 
 
 class Shell:
@@ -15,8 +17,45 @@ class Shell:
     
     def __init__(self):
         self.executor = CommandExecutor()
+        self.autocompletion = Autocompletion(self.executor.builtin_registry)
         self.running = True
         self.prompt = "$ "
+        self._setup_readline()
+    
+    def _setup_readline(self):
+        """Setup readline for autocompletion."""
+        # Set up tab completion
+        readline.set_completer(self._completer)
+        readline.parse_and_bind("tab: complete")
+        
+        # Set up history
+        readline.set_history_length(1000)
+        
+        # Try to load history file
+        try:
+            readline.read_history_file('.shell_history')
+        except FileNotFoundError:
+            pass
+    
+    def _completer(self, text: str, state: int) -> Optional[str]:
+        """Readline completer function."""
+        if state == 0:
+            # Get the current line and cursor position
+            line = readline.get_line_buffer()
+            cursor_pos = readline.get_begidx()
+            
+            # Get completions
+            completions, _ = self.autocompletion.complete(line, cursor_pos)
+            
+            # Store completions for this completion session
+            if not hasattr(self, '_current_completions'):
+                self._current_completions = []
+            self._current_completions = completions
+        
+        # Return the completion at the given state
+        if state < len(self._current_completions):
+            return self._current_completions[state]
+        return None
     
     def run(self):
         """Main shell loop - Read-Eval-Print Loop (REPL)."""
@@ -32,6 +71,10 @@ class Shell:
                 except EOFError:
                     # Handle Ctrl+D (EOF)
                     break
+                
+                # Add to history
+                if command_line.strip():
+                    readline.add_history(command_line)
                 
                 # Execute command
                 exit_code = self.executor.execute(command_line)
@@ -56,3 +99,10 @@ class Shell:
     def set_prompt(self, prompt: str):
         """Set the shell prompt."""
         self.prompt = prompt
+    
+    def save_history(self):
+        """Save command history to file."""
+        try:
+            readline.write_history_file('.shell_history')
+        except Exception:
+            pass  # Ignore errors when saving history

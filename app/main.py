@@ -11,7 +11,10 @@ from app.shell import Shell
 def main():
     """Main entry point for the shell."""
     shell = Shell()
-    shell.run()
+    try:
+        shell.run()
+    finally:
+        shell.save_history()
 
 
 if __name__ == "__main__":
