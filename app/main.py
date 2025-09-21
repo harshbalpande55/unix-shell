@@ -19,7 +19,31 @@ def main():
         if not command.strip():
             continue
         
-        # For now, treat all commands as invalid
+        # Parse command and arguments
+        parts = command.strip().split()
+        cmd = parts[0]
+        args = parts[1:] if len(parts) > 1 else []
+        
+        # Handle exit command
+        if cmd == "exit":
+            if len(args) == 0:
+                # No argument provided, exit with code 0
+                sys.exit(0)
+            elif len(args) == 1:
+                # One argument provided, try to parse as integer
+                try:
+                    exit_code = int(args[0])
+                    sys.exit(exit_code)
+                except ValueError:
+                    # Invalid argument, show error and continue
+                    print(f"exit: {args[0]}: numeric argument required")
+                    continue
+            else:
+                # Too many arguments, show error and continue
+                print("exit: too many arguments")
+                continue
+        
+        # For all other commands, treat as invalid
         print(f"{command}: command not found")
 
 
