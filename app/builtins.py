@@ -147,6 +147,38 @@ class PwdCommand(BuiltinCommand):
         return "pwd"
 
 
+class CdCommand(BuiltinCommand):
+    """Cd builtin command - changes current working directory."""
+    
+    def execute(self, args: List[str]) -> int:
+        """Execute cd command - changes current working directory."""
+        if len(args) > 1:
+            print("cd: too many arguments")
+            return 1
+        
+        # Default to home directory if no arguments
+        target_dir = args[0] if args else os.path.expanduser("~")
+        
+        try:
+            os.chdir(target_dir)
+            return 0
+        except FileNotFoundError:
+            print(f"cd: {target_dir}: No such file or directory")
+            return 1
+        except NotADirectoryError:
+            print(f"cd: {target_dir}: Not a directory")
+            return 1
+        except PermissionError:
+            print(f"cd: {target_dir}: Permission denied")
+            return 1
+        except OSError as e:
+            print(f"cd: {target_dir}: {e}")
+            return 1
+    
+    def get_name(self) -> str:
+        return "cd"
+
+
 class BuiltinRegistry:
     """Registry for builtin commands using Registry pattern."""
     
@@ -159,6 +191,7 @@ class BuiltinRegistry:
         self.register(ExitCommand())
         self.register(EchoCommand())
         self.register(PwdCommand())
+        self.register(CdCommand())
         # Register type command after other commands are registered
         self.register(TypeCommand(self))
     
