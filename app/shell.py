@@ -119,7 +119,8 @@ class Shell:
                 exit_code = self.executor.execute(command_line)
                 
                 # Add to history after execution (only if not empty and not already the last command)
-                if command_line.strip():
+                # Don't add history -r commands to history as they load history from file
+                if command_line.strip() and not command_line.strip().startswith('history -r'):
                     current_length = readline.get_current_history_length()
                     if current_length == 0 or readline.get_history_item(current_length) != command_line:
                         readline.add_history(command_line)
