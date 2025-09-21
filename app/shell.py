@@ -107,10 +107,9 @@ class Shell:
         print()
         # Print completions separated by 2 spaces
         print('  '.join(completions))
-        # Print newline and prompt with current line
-        print()
+        # Print newline and prompt with current line (no extra newline)
         current_line = readline.get_line_buffer()
-        sys.stdout.write(self.prompt + current_line)
+        sys.stdout.write('\n' + self.prompt + current_line)
         sys.stdout.flush()
     
     def run(self):
