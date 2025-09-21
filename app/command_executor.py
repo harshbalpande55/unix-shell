@@ -10,6 +10,7 @@ from typing import List, Optional
 
 from .builtins import BuiltinRegistry
 from .command_parser import CommandParser
+from .redirection_parser import RedirectionParser, RedirectionInfo
 
 
 class CommandExecutor:
@@ -18,6 +19,7 @@ class CommandExecutor:
     def __init__(self):
         self.builtin_registry = BuiltinRegistry()
         self.parser = CommandParser()
+        self.redirection_parser = RedirectionParser()
     
     def execute(self, input_line: str) -> int:
         """
@@ -34,13 +36,16 @@ class CommandExecutor:
         
         command, args = self.parser.parse_command(input_line)
         
+        # Parse redirections
+        args, redirections = self.redirection_parser.parse_redirections(args)
+        
         # Check if it's a builtin command
         if self.builtin_registry.is_builtin(command):
             builtin_cmd = self.builtin_registry.get_command(command)
-            return builtin_cmd.execute(args)
+            return self._execute_with_redirections(builtin_cmd.execute, args, redirections)
         
         # Handle external commands
-        return self.execute_external_command(command, args)
+        return self._execute_external_with_redirections(command, args, redirections)
     
     def execute_external_command(self, command: str, args: List[str]) -> int:
         """
@@ -58,6 +63,115 @@ class CommandExecutor:
             # Don't capture output so it displays in real-time
             result = subprocess.run([command] + args)
             return result.returncode
+        except FileNotFoundError:
+            print(f"{command}: command not found")
+            return 127
+        except PermissionError:
+            print(f"{command}: Permission denied")
+            return 126
+        except Exception as e:
+            print(f"Error executing {command}: {e}")
+            return 1
+    
+    def _execute_with_redirections(self, execute_func, args: List[str], redirections: List[RedirectionInfo]) -> int:
+        """Execute a function with redirections."""
+        if not redirections:
+            return execute_func(args)
+        
+        # For builtin commands, we need to capture output and redirect it
+        import io
+        import contextlib
+        
+        # Determine output streams
+        stdout_file = None
+        stderr_file = None
+        stdout_append = False
+        stderr_append = False
+        
+        for redir in redirections:
+            if redir.type == 'stdout':
+                stdout_file = redir.filename
+            elif redir.type == 'stderr':
+                stderr_file = redir.filename
+            elif redir.type == 'stdout_append':
+                stdout_file = redir.filename
+                stdout_append = True
+            elif redir.type == 'stderr_append':
+                stderr_file = redir.filename
+                stderr_append = True
+        
+        # Capture output
+        stdout_capture = io.StringIO()
+        stderr_capture = io.StringIO()
+        
+        # Redirect stdout and stderr
+        with contextlib.redirect_stdout(stdout_capture), contextlib.redirect_stderr(stderr_capture):
+            exit_code = execute_func(args)
+        
+        # Write to files
+        if stdout_file:
+            mode = 'a' if stdout_append else 'w'
+            with open(stdout_file, mode) as f:
+                f.write(stdout_capture.getvalue())
+        
+        if stderr_file:
+            mode = 'a' if stderr_append else 'w'
+            with open(stderr_file, mode) as f:
+                f.write(stderr_capture.getvalue())
+        
+        return exit_code
+    
+    def _execute_external_with_redirections(self, command: str, args: List[str], redirections: List[RedirectionInfo]) -> int:
+        """Execute external command with redirections."""
+        if not redirections:
+            return self.execute_external_command(command, args)
+        
+        # Determine output streams
+        stdout_file = None
+        stderr_file = None
+        stdout_append = False
+        stderr_append = False
+        
+        for redir in redirections:
+            if redir.type == 'stdout':
+                stdout_file = redir.filename
+            elif redir.type == 'stderr':
+                stderr_file = redir.filename
+            elif redir.type == 'stdout_append':
+                stdout_file = redir.filename
+                stdout_append = True
+            elif redir.type == 'stderr_append':
+                stderr_file = redir.filename
+                stderr_append = True
+        
+        try:
+            # Open files for redirection
+            stdout_handle = None
+            stderr_handle = None
+            
+            if stdout_file:
+                mode = 'a' if stdout_append else 'w'
+                stdout_handle = open(stdout_file, mode)
+            
+            if stderr_file:
+                mode = 'a' if stderr_append else 'w'
+                stderr_handle = open(stderr_file, mode)
+            
+            # Execute with redirections
+            result = subprocess.run(
+                [command] + args,
+                stdout=stdout_handle,
+                stderr=stderr_handle
+            )
+            
+            # Close files
+            if stdout_handle:
+                stdout_handle.close()
+            if stderr_handle:
+                stderr_handle.close()
+            
+            return result.returncode
+            
         except FileNotFoundError:
             print(f"{command}: command not found")
             return 127
