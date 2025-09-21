@@ -75,6 +75,11 @@ class Shell:
                 self._current_completions = []
             self._current_completions = completions
             
+            # Store original completions for partial completion detection
+            if not hasattr(self, '_original_completions'):
+                self._original_completions = []
+            self._original_completions = completions
+            
             # Handle multiple completions for command context
             if (len(completions) > 1 and 
                 self._is_command_completion(line, cursor_pos) and
@@ -113,10 +118,10 @@ class Shell:
     def _is_common_prefix_completion(self, completion: str) -> bool:
         """Check if this completion is a common prefix that can be extended further."""
         # This is a heuristic: if the completion ends with a word that could be extended
-        # and we have multiple completions, it's likely a partial completion
-        return (len(self._current_completions) > 1 and 
+        # and we have multiple original completions, it's likely a partial completion
+        return (len(self._original_completions) > 1 and 
                 any(comp.startswith(completion) and comp != completion 
-                    for comp in self._current_completions))
+                    for comp in self._original_completions))
     
     def _show_completion_list(self, completions: List[str]) -> None:
         """Show list of completions separated by 2 spaces."""
