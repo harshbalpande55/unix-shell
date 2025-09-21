@@ -138,11 +138,21 @@ class CommandExecutor:
                 mode = 'a' if stdout_append else 'w'
                 with open(stdout_file, mode) as f:
                     f.write(stdout_capture.getvalue())
+            else:
+                # If stdout is not redirected, print to terminal
+                stdout_output = stdout_capture.getvalue()
+                if stdout_output:
+                    print(stdout_output, end='')
             
             if stderr_file:
                 mode = 'a' if stderr_append else 'w'
                 with open(stderr_file, mode) as f:
                     f.write(stderr_capture.getvalue())
+            else:
+                # If stderr is not redirected, print to terminal (stderr)
+                stderr_output = stderr_capture.getvalue()
+                if stderr_output:
+                    print(stderr_output, end='', file=sys.stderr)
         
         return exit_code
     
