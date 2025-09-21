@@ -108,13 +108,9 @@ class Shell:
         """Main shell loop - Read-Eval-Print Loop (REPL)."""
         while self.running:
             try:
-                # Print prompt
-                sys.stdout.write(self.prompt)
-                sys.stdout.flush()
-                
-                # Read user input
+                # Read user input with prompt
                 try:
-                    command_line = input()
+                    command_line = input(self.prompt)
                 except EOFError:
                     # Handle Ctrl+D (EOF)
                     break
